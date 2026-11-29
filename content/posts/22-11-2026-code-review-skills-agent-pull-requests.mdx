@@ -1,0 +1,112 @@
+---
+title: "Agents Now Start 40% of Pull Requests. Code Review Skills Are the Job"
+slug: "code-review-skills-agent-pull-requests"
+date: "22-11-2026"
+excerpt: "GitHub says agents now start over 40% of pull requests. Nobody taught you code review skills on purpose. Here's the fixed order and 15-minute drill I use."
+tags:
+  [
+    "Self Development",
+    "Code Review",
+    "Career",
+    "AI",
+    "Productivity",
+    "Software Engineering",
+  ]
+hero_image: "/images/blog/code-review-skills-agent-pull-requests.jpg"
+seo:
+  openGraph:
+    authors: ["Hamza Bargaz"]
+    type: "article"
+    url: "https://www.bargaz.me/posts/code-review-skills-agent-pull-requests"
+    siteName: "Hamza Bargaz"
+  twitter:
+    card: summary_large_image
+    site: "https://www.bargaz.me/posts/code-review-skills-agent-pull-requests"
+    creator: "@hamza_bargaz"
+---
+
+Think about how you learned to write code. Courses, tutorials, side projects, years of practice. Now think about how you learned to _review_ it. Probably nobody taught you. You got added to a pull request one day (a pull request, or PR, is a proposed change waiting for approval) and you figured it out.
+
+That gap used to be fine. It isn't anymore. **Code review skills** are quickly becoming the main thing you're paid for, and most of us picked them up by accident.
+
+## The number that changes your job
+
+GitHub's yearly [Octoverse report](https://github.blog/news-insights/octoverse/octoverse-commits-pushes-reach-new-highs-in-2026-as-developers-build-with-agents/), published on 28 October, has one line worth reading twice: as of September, developers start **more than 40% of pull requests with an agent**. In March, it was 17%.
+
+An agent here means an AI tool that writes a whole change on its own and hands it back to you. In six months, that went from one PR in six to two in five.
+
+The same report counts 17.9 billion pushes to GitHub in twelve months, more than 2024 and 2025 combined. And GitHub describes the new workflow in one sentence: "review is how developers shape what comes back."
+
+Read that again. **Review isn't the step after the work anymore. It's where the work happens.**
+
+## Why code review skills are the new bottleneck
+
+When you write code yourself, the reasoning is already in your head. When an agent writes it, you only get the result. You have to rebuild the "why" from the diff (the before-and-after view of what changed), and then decide if it's right.
+
+That's a different skill from writing. And like any skill, it gets better with a method and practice, not with good intentions.
+
+I work on fintech frontend, where a change that looks fine and behaves wrong is the expensive kind. So I stopped reviewing "top to bottom" and started reviewing in a fixed order.
+
+## Review in a fixed order, not file order
+
+You don't need a tool for this. Google published its internal review guide years ago, and its [list of what to look for](https://google.github.io/eng-practices/review/reviewer/looking-for.html) is already sorted by importance. The top four:
+
+1. **Design.** Does this change belong here, and does it fit the rest of the system? Google calls this "the most important thing to cover in a review."
+2. **Functionality.** Does it do what was intended, including the awkward cases? For money screens that means zero amounts, double taps, and slow networks.
+3. **Complexity.** Is it more complicated than it needs to be?
+4. **Tests.** Do they exist, and would they actually fail if the code broke?
+
+Naming, comments, and style come _after_ those.
+
+The order matters most with agents, because agents fail in a specific direction. They rarely give you ugly code. They give you tidy, well-named code that solves a bigger problem than the one you asked about. Google's guide has a line for exactly that: "Reviewers should be especially vigilant about over-engineering."
+
+**If you start with style, an agent's PR will always look good.** Start with design and you catch the real problem in the first two minutes.
+
+### Put the order where you can't skip it
+
+GitHub has a built-in feature for this: a [pull request template](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository). Add one file and every new PR opens with your checklist already in it.
+
+```markdown
+<!-- .github/pull_request_template.md -->
+
+## What this changes and why
+
+## Reviewer, in this order
+
+- [ ] Design: belongs here, fits the system
+- [ ] Functionality: edge cases checked, not assumed
+- [ ] Complexity: nothing built "for later"
+- [ ] Tests: would fail if the code broke
+```
+
+No app, no subscription, one Markdown file.
+
+## The 15-minute weekly drill
+
+A method gives you the order. Practice gives you the speed. Here's the drill, once a week:
+
+**1. Predict before you read.** Before opening a diff, write two lines: which files should this touch, and what's the riskiest part? Then open it. Every surprise is something to ask about. This is the single fastest way to stop skimming.
+
+**2. Replay one miss.** Pick a bug your team shipped recently and open the PR that introduced it. Which of the four questions would have caught it? You're not looking for blame. You're finding out which question you tend to skip.
+
+**3. Write one "why" comment.** In your next review, leave one comment that explains the reason behind a request, not only the request. It forces you to check you actually have a reason.
+
+## Know when to say yes
+
+Reviewing well doesn't mean blocking more. Google's guide puts one rule above all the others: approve a change once it "definitely improves the overall code health" of the system, even if it isn't perfect.
+
+That rule is your protection against the other failure mode, where every agent PR turns into an hour of polishing.
+
+### Where a review bot earns its place
+
+Automated reviewers are useful at the **bottom** of the list: naming, style, consistency, the forgotten null check. Let them have it. The exact line where they stop earning their place is the top of the list. A bot can tell you the code is clean. It can't tell you the feature shouldn't live in this component, or that this refund flow needs a confirmation step.
+
+## The short version
+
+GitHub's 2026 Octoverse report says developers now start more than 40% of pull requests with an agent, up from 17% six months earlier. That makes reviewing the core of the job, and most of us never practised it on purpose. Review in a **fixed order**: design, functionality, complexity, tests, and only then style. Put that order in a pull request template so it's impossible to skip. Spend 15 minutes a week on the drill: **predict before you read, replay one miss, write one "why" comment.** And approve when a change clearly makes the codebase better, not when it's perfect.
+
+Writing code was the skill that got you hired. Judging it is the one that keeps you valuable.
+
+---
+
+_I write about frontend craft, fintech, and the habits that make an engineering career sustainable. More at [/posts](/posts), or read more [about me](/about)._
