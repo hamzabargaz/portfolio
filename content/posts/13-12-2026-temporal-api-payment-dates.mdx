@@ -1,0 +1,128 @@
+---
+title: "The Temporal API Fixes the Payment Date Bugs That Date Never Could"
+slug: "temporal-api-payment-dates"
+date: "13-12-2026"
+excerpt: "A due date of 31 December shows up as the 30th for half your users. The Temporal API fixes payment dates for good — and here's how to ship it before Safari does."
+tags:
+  [
+    "Fintech",
+    "Frontend",
+    "JavaScript",
+    "Temporal",
+    "Payments",
+    "Dates",
+  ]
+hero_image: "/images/blog/temporal-api-payment-dates.jpg"
+seo:
+  openGraph:
+    authors: ["Hamza Bargaz"]
+    type: "article"
+    url: "https://www.bargaz.me/posts/temporal-api-payment-dates"
+    siteName: "Hamza Bargaz"
+  twitter:
+    card: summary_large_image
+    site: "https://www.bargaz.me/posts/temporal-api-payment-dates"
+    creator: "@hamza_bargaz"
+---
+
+Your API says a card bill is due on `"2026-12-31"`. A customer in New York opens the app and reads **"Due 30 December."** Nobody touched the data. The bug is one line: `new Date("2026-12-31")` treats that string as midnight UTC, and in New York midnight UTC is still the evening before.
+
+In most apps that's a cosmetic bug. In a payments app it's a late fee, a support ticket, and a customer who stops trusting the numbers on the screen. And it keeps coming back in finance codebases, because `Date` has no way to say "just a day on the calendar".
+
+The **Temporal API** fixes this at the language level. It's on by default in Chrome and Edge 144 (January 2026), Firefox 139, and Node.js 26. Safari is the last holdout: it's only in the Technology Preview, and the [web-features explorer](https://web-platform-dx.github.io/web-features-explorer/features/temporal) notes Baseline has been blocked by Safari since January. Year-end is peak season for date bugs (statement cut-offs, "due by the 31st", New Year in different time zones), so here's how to use Temporal for payment dates now, safely.
+
+## Three kinds of "date" in a payments app
+
+Most date bugs in finance come from one type, `Date`, being used for three different things. Temporal gives each its own type:
+
+- **A calendar day**: a due date, a statement date, a value date (the day money actually counts as moved). No time, no time zone. That's `Temporal.PlainDate`.
+- **A moment**: when a transaction happened, to the second. Same instant everywhere on Earth. That's `Temporal.Instant`.
+- **A moment somewhere**: "transfers sent before 15:00 Paris time go out today." A time that only means something in one place. That's `Temporal.ZonedDateTime`.
+
+**Pick the type before you write the code.** Once you know which of the three you're holding, the bug usually disappears on its own.
+
+## Due dates: use PlainDate and never touch a time zone
+
+Here's the due date, done right:
+
+```js
+const due = Temporal.PlainDate.from("2026-12-31");
+
+due.toLocaleString("en-GB", { day: "numeric", month: "long" });
+// "31 December", for every user, in every time zone
+```
+
+No midnight, no UTC, nothing to shift. And the "days left" banner most banking apps show:
+
+```js
+const today = Temporal.Now.plainDateISO(userTimeZone);
+const daysLeft = today.until(due).days;
+```
+
+The `userTimeZone` there matters. "Today" is the one part of this that depends on where the user is, so Temporal makes you say it out loud instead of guessing.
+
+Month maths gets saner too. Add a month to 31 January with `Date` and you land on 3 March. With Temporal:
+
+```js
+Temporal.PlainDate.from("2026-01-31").add({ months: 1 });
+// 2026-02-28
+```
+
+That's the result a monthly repayment schedule actually wants.
+
+## Transaction times: store an Instant, decide the day at display time
+
+A card payment at `2026-12-31T23:30:00Z` happened on 31 December for someone in New York and on 1 January for someone in Tokyo. Both are correct. **The moment is fixed. Which day it falls on depends on whose statement you're printing.**
+
+```js
+const paidAt = Temporal.Instant.from("2026-12-31T23:30:00Z");
+
+paidAt.toZonedDateTimeISO("America/New_York").toPlainDate(); // 2026-12-31
+paidAt.toZonedDateTimeISO("Asia/Tokyo").toPlainDate();       // 2027-01-01
+```
+
+So keep the timestamp as an instant all the way to the UI, and pick the time zone at the last step. In finance that's usually the account's time zone, not the device's. A Tokyo account viewed from a hotel in Paris should still group payments by Tokyo days, or the monthly statement and the app will disagree.
+
+## Cut-off times: compare in the bank's time zone
+
+"Sent before 15:00 Paris time arrives today" is a rule about Paris, not about the user. Check it there:
+
+```js
+const nowInParis = Temporal.Now.zonedDateTimeISO("Europe/Paris");
+const cutOff = Temporal.PlainTime.from("15:00");
+
+const arrivesToday =
+  Temporal.PlainTime.compare(nowInParis.toPlainTime(), cutOff) < 0;
+```
+
+With `Date`, this logic usually ends up as `getHours() < 15`, which quietly uses the device's time zone and is wrong for anyone travelling. A real version also checks for weekends and bank holidays. That calendar belongs to your backend, not to a hard-coded list in the browser.
+
+## Shipping it while Safari catches up
+
+Safari and iOS still don't have Temporal in a stable release, and on mobile banking that's a big share of your users. That's where a library earns its place, but only as a stand-in for the built-in, never instead of it:
+
+```js
+if (typeof Temporal === "undefined") {
+  const { Temporal } = await import("temporal-polyfill");
+  globalThis.Temporal = Temporal;
+}
+```
+
+Use `typeof`, because reading a global that doesn't exist throws. Load it with a dynamic `import()` so Chrome and Firefox users never download it. [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) is the smaller option. [`@js-temporal/polyfill`](https://www.npmjs.com/package/@js-temporal/polyfill) is the reference implementation by the people who wrote the spec. Either works, so measure the size in your own bundle. Add a note with the removal plan, because a polyfill nobody plans to remove stays for years.
+
+Two cases where you don't need any of this:
+
+- **You only format a timestamp** ("12 Dec, 14:05"). `Intl.DateTimeFormat` already handles that, with no library at all.
+- **You're on the server.** Node 26 has Temporal built in, so start there. Your API is where `"2026-12-31"` should be born as a plain date anyway.
+
+And the single most useful fix needs no new API: **send calendar days over the wire as `"YYYY-MM-DD"` strings, never as midnight timestamps.** `"2026-12-31T00:00:00Z"` is a moment pretending to be a day, and every client will interpret it differently.
+
+## The short version
+
+`Date` uses one type for three different things, and payment apps pay for it in due dates that show the wrong day. The **Temporal API** splits them: `PlainDate` for due and value dates, `Instant` for when a transaction happened, `ZonedDateTime` for cut-offs that belong to a place. It's built into Chrome, Edge, Firefox and Node 26. For Safari, load a polyfill only when `typeof Temporal === "undefined"`, and plan to remove it. Even before you adopt any of it, stop sending calendar days as midnight UTC.
+
+**A due date is a day, not a moment. Your code should say so.**
+
+---
+
+*I write about finance-critical frontend, the modern React and Next.js stack, and bringing AI into real products. More of my writing is [here](/posts), and if you're building something where the details matter, [let's talk](/about).*
