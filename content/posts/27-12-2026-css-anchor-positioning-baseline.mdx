@@ -1,0 +1,123 @@
+---
+title: "CSS Anchor Positioning Is Baseline: Tooltips and Dropdowns Without a JavaScript Library"
+slug: "css-anchor-positioning-baseline"
+date: "27-12-2026"
+excerpt: "CSS anchor positioning works in every major browser since 8 December. Tooltips and menus that follow their button and flip at the screen edge, in pure CSS."
+tags:
+  [
+    "CSS",
+    "Frontend",
+    "Anchor Positioning",
+    "Popover",
+    "Web Platform",
+    "Performance",
+  ]
+hero_image: "/images/blog/css-anchor-positioning-baseline.jpg"
+seo:
+  openGraph:
+    authors: ["Hamza Bargaz"]
+    type: "article"
+    url: "https://www.bargaz.me/posts/css-anchor-positioning-baseline"
+    siteName: "Hamza Bargaz"
+  twitter:
+    card: summary_large_image
+    site: "https://www.bargaz.me/posts/css-anchor-positioning-baseline"
+    creator: "@hamza_bargaz"
+---
+
+Every app has a tooltip that sticks to its button: a "What's this fee?" bubble, an account menu, a date picker. And almost every app ships JavaScript just to keep that bubble in place. It measures the button, measures the screen, does the maths, and does it all again on every scroll.
+
+**CSS anchor positioning** makes that a CSS job. You tell one element "stay attached to that other element", and the browser keeps it there, including flipping it to the other side when it would fall off the screen. As of **8 December 2026**, when Firefox 162 shipped it, it works in all major browsers. The [web-features explorer](https://web-platform-dx.github.io/web-features-explorer/features/anchor-positioning/) now lists it as **Baseline Newly available**: Chrome and Edge 157, Safari 27 and Firefox 162.
+
+## What anchor positioning actually does
+
+Two parts, both in CSS:
+
+- **The anchor** is the thing you attach to, usually a button. You give it a name.
+- **The positioned element** is the tooltip or menu. You tell it which name to follow and which side to sit on.
+
+Names start with two dashes, like CSS variables. That's it. No measuring, no scroll listeners, no resize observers.
+
+## A tooltip in a few lines
+
+Here's a fee tooltip, using the built-in `popover` attribute for the open and close behaviour:
+
+```html
+<button class="fee-trigger" popovertarget="fee-tip">
+  What's this fee?
+</button>
+
+<div id="fee-tip" popover class="fee-tip">
+  A 0.5% currency conversion fee, charged by your card issuer.
+</div>
+```
+
+```css
+.fee-trigger {
+  anchor-name: --fee;
+}
+
+.fee-tip {
+  position-anchor: --fee;
+  position-area: top span-right;
+  position-try-fallbacks: flip-block, flip-inline;
+
+  inset: auto;
+  margin: 0;
+}
+```
+
+Line by line:
+
+- `anchor-name: --fee` names the button.
+- `position-anchor: --fee` tells the tooltip to follow it.
+- `position-area: top span-right` puts it above the button, starting at the button's left edge and growing to the right.
+- `position-try-fallbacks: flip-block, flip-inline` is the part that used to need a library. If there's no room above, the browser tries below. If there's no room on the right, it tries the left.
+- `inset: auto; margin: 0` resets the popover's default centring. Forget this and your tooltip ends up in the middle of the screen.
+
+I checked this in Chromium 158: with the button at the bottom of the page the tooltip opens above it, and with the button moved to the top it flips underneath. No JavaScript ran for any of it.
+
+The `popover` attribute is doing a lot of quiet work too. Clicking outside closes it, Escape closes it, and it sits on the top layer, so no `z-index` fights with your sticky header.
+
+## Dropdowns that match their button
+
+A select-style menu usually has to be at least as wide as the button that opens it. That's `anchor-size()`:
+
+```css
+.account-menu {
+  position-anchor: --account;
+  position-area: bottom span-right;
+  min-width: anchor-size(width);
+}
+```
+
+When you need exact control instead of the nine-area grid, the `anchor()` function gives you edges directly, for example `top: anchor(bottom)` to put the menu's top on the button's bottom. Start with `position-area`. It covers most cases and reads like plain English.
+
+## Where a library still earns its place
+
+[Floating UI](https://floating-ui.com/) and friends solved a real problem for years, and they're not dead overnight. Keep one when:
+
+- **You support browsers older than this year's releases.** Safari 26 had only partial support. If your analytics show real traffic on older iOS versions, load the library only for them:
+
+```css
+@supports not (anchor-name: --a) {
+  /* old browsers: keep the JS-positioned version */
+}
+```
+
+- **There's no element to anchor to.** Positioning at the user's text selection or at a point on a chart canvas needs coordinates, and that's still a JavaScript job.
+- **You need logic CSS can't express**, like "keep the arrow pointing at the button while the bubble shifts sideways". Some design systems need that. Most tooltips don't.
+
+For a plain tooltip, menu or popover in a modern app, the library is now the extra dependency, not the default.
+
+One habit to keep either way: **a tooltip isn't accessible just because it's positioned well.** The button needs a clear label, and content that matters, like a fee, shouldn't live only inside something users have to discover. In finance UIs I'd treat the tooltip as extra explanation, never as the only place a number appears.
+
+## The short version
+
+**CSS anchor positioning** became Baseline on 8 December 2026 and now works in Chrome, Edge, Safari and Firefox. Name the button with `anchor-name`, point the tooltip at it with `position-anchor`, place it with `position-area`, and add `position-try-fallbacks: flip-block, flip-inline` so it flips at the screen edges. Pair it with the `popover` attribute and you get open, close and stacking for free. Keep a JavaScript library only for old browsers, anchors that aren't elements, or arrow-tracking logic.
+
+**Positioning a tooltip used to be a script. It's now four lines of CSS.**
+
+---
+
+*I write about finance-critical frontend, the modern React and Next.js stack, and how engineers grow. More of my writing is [here](/posts), and if you're building something where the details matter, [let's talk](/about).*
